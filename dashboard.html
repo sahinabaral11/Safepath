@@ -1,0 +1,645 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>SafePath Dashboard</title>
+<meta name="theme-color" content="#0B0F19">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" crossorigin href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<style>
+:root{--bg:#0B0F19;--card:rgba(17,24,39,.78);--line:rgba(255,255,255,.08);--text:#E5E7EB;--muted:#94A3B8;--safe:#10B981;--warn:#F59E0B;--route:#38BDF8;--danger:#F87171}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html,body{height:100%;background:var(--bg)}
+body{font-family:Inter,system-ui,sans-serif;color:var(--text);font-variant-numeric:tabular-nums;font-size:14px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:rgba(255,255,255,.05);border-radius:11px;padding:8px 12px;font-weight:600}
+button:hover{background:rgba(255,255,255,.1)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--route);outline-offset:2px}
+.primary,.primary:hover{background:linear-gradient(135deg,#10B981,#059669);border-color:transparent;color:#03150F}
+.danger{color:#FCA5A5}
+input[type=text],input[type=password],input[type=date],select{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:11px;padding:10px 12px;color-scheme:dark}
+option{background:#111827}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.muted{color:var(--muted)}
+.small{font-size:12px;line-height:1.5}
+.gate{min-height:100%;display:grid;place-items:center;padding:20px;background:radial-gradient(60rem 30rem at 15% 0,rgba(56,189,248,.14),transparent 60%),radial-gradient(50rem 30rem at 100% 100%,rgba(16,185,129,.12),transparent 60%)}
+.gate .card{width:100%;max-width:390px;padding:30px 24px;display:grid;gap:13px;text-align:center;border-radius:22px}
+.logo{width:68px;height:68px;margin:0 auto;border-radius:20px}
+#pinInput{text-align:center;font-size:25px;font-weight:700;letter-spacing:.3em}
+.check{display:flex;gap:8px;align-items:center;justify-content:center;color:var(--muted);font-size:13px}
+#app{display:flex;height:100vh;height:100dvh}
+aside{width:380px;flex:none;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(17,24,39,.94),rgba(11,15,25,.97));border-right:1px solid var(--line);min-height:0;z-index:1}
+.top{padding:16px 16px 10px;display:grid;gap:12px}
+.brand{display:flex;align-items:center;gap:10px}
+.brand img{width:38px;height:38px;border-radius:11px}
+.brand div{flex:1;min-width:0}
+.brand h1{font-size:17px}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:5px 10px;font-size:11.5px;font-weight:700;border:1px solid;white-space:nowrap}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
+.safe-t{color:var(--safe);border-color:rgba(16,185,129,.4);background:rgba(16,185,129,.1)}
+.warn-t{color:var(--warn);border-color:rgba(245,158,11,.4);background:rgba(245,158,11,.1)}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:rgba(0,0,0,.35);border-radius:13px;padding:4px}
+nav button{border:0;background:none;color:var(--muted)}
+nav button[aria-selected=true]{background:rgba(255,255,255,.1);color:#fff}
+.panel{flex:1;overflow:auto;padding:4px 16px 20px;display:flex;flex-direction:column;gap:10px;min-height:0}
+.panel>*{flex:none}
+h3{font-size:12.5px;color:var(--muted);font-weight:600;margin-top:6px}
+.member .head{display:flex;gap:10px;align-items:center}
+.avatar{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#06101A;flex:none}
+.member .head div:nth-child(2){flex:1;min-width:0}
+.member b{overflow-wrap:anywhere}
+.member .pill{margin-top:3px;white-space:normal}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:11px 0;font-size:12.5px}
+.facts dt{color:var(--muted)}
+.facts dd{text-align:right;overflow-wrap:anywhere}
+.alert{border-radius:11px;padding:8px 10px;margin-top:9px;font-size:12.5px;border:1px solid var(--line);background:rgba(255,255,255,.04)}
+.alert.pickup{border-color:rgba(245,158,11,.6);background:rgba(245,158,11,.14);color:#FDE68A}
+.actions{display:flex;gap:6px;flex-wrap:wrap}
+.actions button{flex:1;font-size:12.5px;white-space:nowrap}
+.field{display:grid;gap:5px;font-size:12px;color:var(--muted)}
+.field input,.field select{color:var(--text);font-size:14px}
+.dates{display:flex;gap:6px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat{background:rgba(255,255,255,.035);border:1px solid var(--line);border-radius:12px;padding:10px}
+.stat span{display:block;color:var(--muted);font-size:11.5px}
+.stat strong{font-size:19px}
+.stat:first-child{grid-column:1/-1;border-color:rgba(56,189,248,.4);background:rgba(56,189,248,.08)}
+.stat:first-child strong{font-size:30px;color:var(--route)}
+.item{display:flex;gap:10px;align-items:center;width:100%;text-align:left;font-weight:500;font-size:12.5px;padding:9px 11px;border:1px solid var(--line);border-radius:11px;background:rgba(255,255,255,.035)}
+.item .grow{flex:1;min-width:0;overflow-wrap:anywhere}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{font-size:12px;border-radius:99px;padding:5px 11px}
+input[type=range]{width:100%;accent-color:var(--safe)}
+.mapwrap{flex:1;position:relative;min-width:0;min-height:0}
+#map{position:absolute;inset:0;background:#0F172A;isolation:isolate}
+#map.placing{cursor:crosshair}
+.float{position:absolute;top:12px;right:12px;display:flex;gap:6px;z-index:5;padding:5px;border-radius:14px}
+.float button{border:0;font-size:12.5px}
+.float button[aria-pressed=true]{background:rgba(56,189,248,.2);color:#BAE6FD}
+#hint{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);z-index:5;padding:9px 16px;border-radius:99px;font-size:12.5px;font-weight:600;width:max-content;max-width:90%}
+#toasts{position:fixed;right:14px;bottom:30px;display:grid;gap:8px;z-index:50;width:min(340px,calc(100% - 28px))}
+.toast{display:flex;gap:10px;align-items:center;background:#111827;border:1px solid rgba(16,185,129,.55);border-radius:14px;padding:12px 14px;box-shadow:0 14px 40px rgba(0,0,0,.5);font-size:13px}
+.toast.pickup{border-color:var(--warn);background:#2A1D07}
+.toast.err{border-color:var(--danger)}
+.toast span{flex:1}
+.toast button{padding:3px 9px}
+.tiles-dark{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9) saturate(.55)}
+.leaflet-container{font-family:inherit;background:#0F172A}
+.leaflet-control-attribution{background:rgba(11,15,25,.8)!important;color:#94A3B8!important}
+.leaflet-control-attribution a{color:#BAE6FD!important}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#111827;color:#E5E7EB;border:1px solid var(--line)}
+.leaflet-popup-content{font-size:12.5px;line-height:1.6}
+.leaflet-bar a{background:#111827!important;color:#E5E7EB!important;border-color:#263041!important}
+.pin{width:34px;height:34px;border-radius:50%;border:3px solid #fff;display:grid;place-items:center;font-weight:800;color:#06101A;box-shadow:0 4px 14px rgba(0,0,0,.55)}
+.pin.on{outline:4px solid rgba(16,185,129,.55)}
+.pin.off{opacity:.75;outline:3px dashed var(--warn);outline-offset:2px}
+.zone-label{background:rgba(6,40,30,.9);border:1px solid rgba(16,185,129,.5);color:#A7F3D0;font-weight:600;box-shadow:none}
+.zone-label::before{display:none}
+@media (max-width:760px){
+ #app{flex-direction:column-reverse}
+ aside{width:100%;height:55%;border-right:0;border-top:1px solid var(--line)}
+ .top{padding:10px 16px 8px;gap:8px}
+ #toasts{top:64px;bottom:auto}
+}
+</style>
+</head>
+<body>
+
+<section class="gate" id="pinGate">
+  <form class="card" id="pinForm" autocomplete="off">
+    <img class="logo" src="icon-192.png" alt="">
+    <h1>SafePath Control Center</h1>
+    <p class="muted small">Enter your Family Access PIN. It must match the one on your family's phones.</p>
+    <input id="pinInput" type="password" maxlength="32" autocapitalize="characters" spellcheck="false" aria-label="Family Access PIN" placeholder="••••••">
+    <label class="check"><input type="checkbox" id="showPin"> Show PIN</label>
+    <label class="check"><input type="checkbox" id="rememberPin"> Stay unlocked on this computer</label>
+    <p class="small" id="pinHint" role="status" style="color:var(--warn)"></p>
+    <button class="primary" type="submit">Unlock dashboard</button>
+    <button type="button" id="genPin">Create a strong new PIN</button>
+  </form>
+</section>
+
+<div id="app" hidden>
+  <aside>
+    <div class="top">
+      <div class="brand">
+        <img src="icon-192.png" alt="">
+        <div><h1>SafePath</h1><p class="muted small">Family control center</p></div>
+        <span class="pill warn-t" id="netPill">Connecting</span>
+        <button id="lockBtn" title="Lock dashboard">Lock</button>
+      </div>
+      <nav role="tablist">
+        <button role="tab" data-tab="family" aria-selected="true">Family</button>
+        <button role="tab" data-tab="history" aria-selected="false">History</button>
+        <button role="tab" data-tab="zones" aria-selected="false">Safe zones</button>
+      </nav>
+    </div>
+
+    <div class="panel" id="tab-family">
+      <div class="card small" id="setupNote" hidden></div>
+      <div id="members" style="display:grid;gap:10px"></div>
+      <h3>Recent activity</h3>
+      <div id="events" style="display:grid;gap:6px"></div>
+    </div>
+
+    <div class="panel" id="tab-history" hidden>
+      <label class="field">Family member<select id="histMember"></select></label>
+      <label class="field">Date
+        <div class="dates"><button type="button" id="prevDay" aria-label="Previous day">‹</button><input type="date" id="histDate"><button type="button" id="nextDay" aria-label="Next day">›</button></div>
+      </label>
+      <p class="muted small" id="histNote">Choose a person and date.</p>
+      <div class="stats" id="stats" hidden>
+        <div class="stat"><span>Total distance</span><strong id="sDist"></strong><span id="sGap"></span></div>
+        <div class="stat"><span>First point</span><strong id="sStart"></strong></div>
+        <div class="stat"><span>Last point</span><strong id="sEnd"></strong></div>
+        <div class="stat"><span>Points synced</span><strong id="sCount"></strong></div>
+        <div class="stat"><span>Top speed</span><strong id="sSpeed"></strong></div>
+      </div>
+      <div class="actions" id="histActions" hidden><button id="fitRoute">Show whole route</button><button class="danger" id="deleteDay">Delete this day</button></div>
+      <h3 id="stopsTitle" hidden>Stops (3 minutes or longer)</h3>
+      <div id="stops" style="display:grid;gap:6px"></div>
+    </div>
+
+    <div class="panel" id="tab-zones" hidden>
+      <p class="muted small">Click anywhere on the map to place a safe zone. Phones detect arrival after they receive it.</p>
+      <form class="card" id="zoneForm" hidden style="display:grid;gap:10px">
+        <b id="zoneFormTitle">New safe zone</b>
+        <label class="field">Name<input type="text" id="zoneName" maxlength="40" required placeholder="Zone name"></label>
+        <div class="chips" id="presets"></div>
+        <label class="field"><span>Radius: <b id="radiusOut" style="color:var(--text)">200 m</b></span><input type="range" id="zoneRadius" min="100" max="1000" step="25" value="200"></label>
+        <p class="muted small" id="zoneCoords"></p>
+        <div class="actions"><button class="primary" type="submit">Save zone</button><button type="button" id="cancelZone">Cancel</button></div>
+      </form>
+      <div id="zoneList" style="display:grid;gap:8px"></div>
+    </div>
+  </aside>
+
+  <div class="mapwrap">
+    <div id="map"></div>
+    <div class="float card">
+      <button data-layer="dark" aria-pressed="true">Dark</button>
+      <button data-layer="street" aria-pressed="false">Street</button>
+      <button id="fitAll">Fit family</button>
+    </div>
+    <div id="hint" class="card" hidden>Click the map to set the zone centre</div>
+  </div>
+</div>
+<div id="toasts" aria-live="polite"></div>
+
+<script type="module">
+// PASTE FIREBASE CONFIG HERE  (must be identical to the one in tracker.html)
+const firebaseConfig = {
+  apiKey: "AIzaSyAhKdsB1RbPAq-Drc_qEXjdKJgaOPb3xT4",
+  authDomain: "safepath-34fae.firebaseapp.com",
+  databaseURL: "https://safepath-34fae-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "safepath-34fae",
+  storageBucket: "safepath-34fae.firebasestorage.app",
+  messagingSenderId: "518203988196",
+  appId: "1:518203988196:web:d9152ba48d4a00116874f1",
+  measurementId: "G-LBNKWPYYD1"
+};
+// Optional free key from https://carto.com/basemaps/apikey — leave "" to use darkened OpenStreetMap tiles.
+const CARTO_API_KEY = "";
+
+const SDK = "https://www.gstatic.com/firebasejs/13.4.0";
+const CONFIGURED = /^https:\/\//.test(firebaseConfig.databaseURL);
+const CENTER = [27.6248, 84.3644];
+const ONLINE_MS = 150e3, FRESH_MS = 5 * 60e3;
+const CHECKINS = { safe: "✅ Reached Safely", otw: "🚶 On the Way", pickup: "🚗 Need Pickup" };
+
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const color = c => /^#[0-9a-f]{6}$/i.test(c) ? c : "#38BDF8";
+const num = v => typeof v === "number" && Number.isFinite(v);
+const hasPos = o => !!o && num(o.lat) && num(o.lng);
+
+let pin = null, fb = null, db = null, connected = false, serverOffset = 0;
+let live = {}, zones = {}, map = null;
+let markers = {}, zoneLayers = null, routeLayer = null, draft = null, editingId = null, accRing = null;
+let route = { unsub: null, points: [], fit: false };
+
+const now = () => Date.now() + serverOffset;
+const clock = (ts, sec) => new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", ...(sec ? { second: "2-digit" } : {}) });
+const when = ts => dayKey(ts) === dayKey(Date.now()) ? clock(ts) : `${new Date(ts).toLocaleDateString([], { month: "short", day: "numeric" })}, ${clock(ts)}`;
+const dayKey = ts => { const d = new Date(ts); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const ago = ts => { const s = Math.max(0, Math.round((now() - ts) / 1000)); const m = Math.floor(s / 60); return m < 1 ? "just now" : m < 60 ? `${m} min${m > 1 ? "s" : ""} ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : `${Math.floor(m / 1440)} d ago`; };
+const dur = ms => { const m = Math.round(ms / 60000); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+const dist = (a, b) => { // Haversine, metres
+  const R = 6371008.8, rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+};
+const ref = path => fb.ref(db, `families/${pin}/${path}`);
+
+function toast(msg, kind = "", sticky = false) {
+  const el = document.createElement("div");
+  el.className = `toast ${kind}`;
+  el.innerHTML = `<span>${esc(msg)}</span><button aria-label="Dismiss">✕</button>`;
+  el.lastChild.onclick = () => el.remove();
+  $("toasts").append(el);
+  if (!sticky) setTimeout(() => el.remove(), 7000);
+}
+// Writes are queued by Firebase while offline, so report that rather than hanging.
+async function save(promise, okMsg) {
+  const slow = Symbol();
+  try {
+    const r = await Promise.race([promise, new Promise(res => setTimeout(() => res(slow), 6000))]);
+    toast(r === slow ? "Not confirmed yet. Keep this page open; it saves when reconnected." : okMsg);
+    if (r === slow) promise.catch(dbFail);
+  } catch (e) { dbFail(e); }
+}
+function note(html) { $("setupNote").innerHTML = html; $("setupNote").hidden = !html; }
+function dbFail(e) {
+  console.error(e);
+  const msg = /permission/i.test(e.message) ? "Firebase refused access. Publish the security rules and use a PIN of letters and numbers only." : `Database error: ${e.message}`;
+  note(esc(msg)); toast(msg, "err");
+}
+
+/* ---------- PIN gate ---------- */
+const cleanPin = v => v.trim().toUpperCase();
+$("showPin").onchange = e => $("pinInput").type = e.target.checked ? "text" : "password";
+$("pinInput").oninput = () => {
+  const v = cleanPin($("pinInput").value);
+  $("pinHint").textContent = v && v.length < 8 ? "Short PINs can be guessed. 8 or more random characters is much safer." : "";
+};
+$("genPin").onclick = () => {
+  const abc = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  $("pinInput").value = [...crypto.getRandomValues(new Uint32Array(12))].map(n => abc[n % abc.length]).join("");
+  $("pinInput").type = "text"; $("showPin").checked = true;
+  $("pinHint").textContent = "Write this down and enter it on every family phone.";
+};
+$("pinForm").onsubmit = e => {
+  e.preventDefault();
+  const v = cleanPin($("pinInput").value);
+  if (!/^[A-Z0-9]{4,32}$/.test(v)) { $("pinHint").textContent = "Use 4 to 32 letters and numbers, no spaces."; return; }
+  try { sessionStorage.setItem("sp_dash_pin", v); if ($("rememberPin").checked) localStorage.setItem("sp_dash_pin", v); } catch {}
+  unlock(v);
+};
+$("lockBtn").onclick = () => { try { sessionStorage.removeItem("sp_dash_pin"); localStorage.removeItem("sp_dash_pin"); } catch {} location.reload(); };
+
+function unlock(v) {
+  pin = v;
+  $("pinGate").hidden = true; $("app").hidden = false;
+  initMap(); renderMembers(); renderZones();
+  $("histDate").value = dayKey(Date.now()); $("histDate").max = dayKey(Date.now());
+  connectFirebase();
+  setInterval(() => { renderMembers(); renderMarkers(); renderNet(); }, 15000);
+}
+
+/* ---------- Firebase ---------- */
+async function connectFirebase() {
+  if (!CONFIGURED) { note("<b>Setup needed.</b> Paste your Firebase config into <code>dashboard.html</code> and <code>tracker.html</code>, then reload."); renderNet(); return; }
+  try {
+    const [appMod, dbMod] = await Promise.all([import(`${SDK}/firebase-app.js`), import(`${SDK}/firebase-database.js`)]);
+    fb = dbMod; db = fb.getDatabase(appMod.initializeApp(firebaseConfig));
+  } catch (e) {
+    console.error(e); note("Could not load Firebase. Check your internet connection or content blocker, then reload."); return;
+  }
+  fb.onValue(fb.ref(db, ".info/connected"), s => { connected = s.val() === true; renderNet(); });
+  fb.onValue(fb.ref(db, ".info/serverTimeOffset"), s => { serverOffset = s.val() || 0; renderMembers(); });
+  fb.onValue(ref("live"), s => { live = s.val() || {}; note(""); renderMembers(); renderMarkers(); renderMemberSelect(); }, dbFail);
+  fb.onValue(ref("zones"), s => { zones = s.val() || {}; renderZones(); renderMembers(); }, dbFail);
+  const seen = new Set(); let first = true;
+  fb.onValue(fb.query(ref("events"), fb.orderByKey(), fb.limitToLast(30)), s => {
+    const list = Object.entries(s.val() || {}).sort((a, b) => b[1].at - a[1].at);
+    for (const [key, ev] of list) {
+      // Alert on new events, plus any pickup request from the last 30 minutes at startup.
+      const recentPickup = ev.type === "pickup" && now() - ev.at < 30 * 60e3;
+      if (!seen.has(key) && (!first || recentPickup)) toast(`${ev.name}: ${eventText(ev)} (${when(ev.at)})`, ev.type === "pickup" ? "pickup" : "", ev.type === "pickup");
+      seen.add(key);
+    }
+    first = false; renderEvents(list);
+  }, dbFail);
+}
+function renderNet() {
+  const ok = connected && navigator.onLine;
+  $("netPill").className = "pill " + (ok ? "safe-t" : "warn-t");
+  $("netPill").textContent = ok ? "Live" : !CONFIGURED ? "Not set up" : navigator.onLine ? "Connecting" : "Offline";
+}
+window.addEventListener("online", renderNet); window.addEventListener("offline", renderNet);
+
+/* ---------- members ---------- */
+const members = () => Object.entries(live).filter(([, m]) => m && m.name).sort((a, b) => a[1].name.localeCompare(b[1].name));
+function status(m) {
+  const online = m.online === true && num(m.lastSeen) && now() - m.lastSeen < ONLINE_MS;
+  const fresh = num(m.timestamp) && now() - m.timestamp < FRESH_MS;
+  const zone = m.zoneId && zones[m.zoneId];
+  if (online && zone && fresh) return { online, cls: "safe-t", text: `Safe at ${zone.name}` };
+  if (online) return { online, cls: "safe-t", text: m.tracking ? "Online" : "Online · tracking off" };
+  return { online, cls: "warn-t", text: num(m.lastSeen) ? `Offline - Last Seen ${ago(m.lastSeen)}` : "Offline", lastZone: zone?.name };
+}
+function renderMembers() {
+  const list = members();
+  if (!list.length) {
+    $("members").innerHTML = `<div class="card muted small">No family members yet for this PIN. Open <b>tracker.html</b> on a phone, enter the same PIN and start tracking. If someone already has, check the PIN.</div>`;
+    return;
+  }
+  const focused = document.activeElement?.closest?.("#members button")?.dataset;
+  $("members").innerHTML = list.map(([id, m]) => {
+    const s = status(m), c = m.checkin;
+    return `<article class="card member">
+      <div class="head"><div class="avatar" style="background:${color(m.color)}">${esc([...m.name][0].toUpperCase())}</div>
+        <div><b>${esc(m.name)}</b><br><span class="pill ${s.cls}">${esc(s.text)}</span></div></div>
+      <dl class="facts">
+        <dt>Coordinates</dt><dd>${hasPos(m) ? `${m.lat.toFixed(5)}, ${m.lng.toFixed(5)}` : "No fix yet"}</dd>
+        <dt>Position from</dt><dd>${num(m.timestamp) ? `${when(m.timestamp)} (${ago(m.timestamp)})` : "—"}</dd>
+        <dt>Accuracy · speed</dt><dd>${num(m.accuracy) ? `±${Math.round(m.accuracy)} m` : "—"} · ${num(m.speed) && s.online ? `${(m.speed * 3.6).toFixed(1)} km/h` : "—"}</dd>
+        <dt>Battery</dt><dd>${num(m.battery) ? `${m.battery}%${m.charging ? " ⚡ charging" : ""}${s.online ? "" : " (when last seen)"}` : "Not reported"}</dd>
+        ${s.lastZone ? `<dt>Last known zone</dt><dd>${esc(s.lastZone)}</dd>` : ""}
+        ${m.queued > 3 ? `<dt>Waiting to upload</dt><dd>${+m.queued} points</dd>` : ""}
+      </dl>
+      <div class="actions"><button data-act="fly" data-id="${esc(id)}" ${hasPos(m) ? "" : "disabled"}>Locate</button><button data-act="route" data-id="${esc(id)}">History</button><button class="danger" data-act="remove" data-id="${esc(id)}">Remove</button></div>
+      ${c && CHECKINS[c.type] ? `<div class="alert ${c.type === "pickup" ? "pickup" : ""}"><b>${CHECKINS[c.type]}</b> · ${when(c.at)}${c.zoneName ? ` · at ${esc(c.zoneName)}` : ""}</div>` : ""}
+    </article>`;
+  }).join("");
+  if (focused?.act) [...$("members").querySelectorAll("button")].find(b => b.dataset.act === focused.act && b.dataset.id === focused.id)?.focus();
+}
+$("members").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const { act, id } = b.dataset, m = live[id]; if (!m) return;
+  if (act === "fly") flyTo(id);
+  if (act === "route") { showTab("history"); $("histMember").value = id; loadRoute(); }
+  if (act === "remove" && confirm(`Remove ${m.name} and all of their route history? A phone that is still open will reappear.`))
+    save(fb.update(ref(""), { [`live/${id}`]: null, [`routes/${id}`]: null }), "Member removed.");
+};
+function flyTo(id) {
+  const m = live[id]; if (!map || !hasPos(m)) return;
+  map.flyTo([m.lat, m.lng], Math.max(map.getZoom(), 16), { duration: .8 });
+  accRing?.remove();
+  if (num(m.accuracy)) accRing = L.circle([m.lat, m.lng], { radius: m.accuracy, color: color(m.color), weight: 1, fillOpacity: .1, interactive: false }).addTo(map);
+  markers[id]?.openPopup();
+}
+
+/* ---------- events ---------- */
+const eventText = ev => ev.type === "arrival" ? `arrived safely at ${ev.zoneName}` : CHECKINS[ev.type] || "update";
+function renderEvents(list) {
+  $("events").innerHTML = list.slice(0, 12).map(([, ev]) =>
+    `<button class="item" ${hasPos(ev) ? `data-lat="${+ev.lat}" data-lng="${+ev.lng}"` : ""}><span class="grow"><b>${esc(ev.name)}</b> ${esc(eventText(ev))}</span><span class="muted">${when(ev.at)}</span></button>`
+  ).join("") || '<p class="muted small">Check-ins and safe-zone arrivals appear here.</p>';
+}
+$("events").onclick = e => { const b = e.target.closest("[data-lat]"); if (b) map?.flyTo([+b.dataset.lat, +b.dataset.lng], 16); };
+
+/* ---------- map ---------- */
+function initMap() {
+  if (!window.L) { $("map").innerHTML = '<p class="muted" style="padding:30px">The map library did not load. Check your connection and reload.</p>'; return; }
+  map = L.map("map", { zoomControl: false }).setView(CENTER, 14);
+  L.control.zoom({ position: "topleft" }).addTo(map);
+  L.control.scale({ imperial: false }).addTo(map);
+  const osm = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · <a href="https://www.openstreetmap.org/fixthemap">Fix the map</a>';
+  const osmUrl = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+  const osmOpts = { maxZoom: 19, attribution: osm, referrerPolicy: "strict-origin-when-cross-origin" };
+  const layers = {
+    dark: CARTO_API_KEY
+      ? L.tileLayer(`https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(CARTO_API_KEY)}`,
+          { subdomains: "abcd", maxZoom: 20, attribution: `${osm} &copy; <a href="https://carto.com/attribution/">CARTO</a>` })
+      : L.tileLayer(osmUrl, { ...osmOpts, className: "tiles-dark" }),
+    street: L.tileLayer(osmUrl, osmOpts)
+  };
+  const pick = name => {
+    Object.values(layers).forEach(l => l.remove()); layers[name].addTo(map);
+    document.querySelectorAll("[data-layer]").forEach(b => b.setAttribute("aria-pressed", b.dataset.layer === name));
+    try { localStorage.setItem("sp_dash_layer", name); } catch {}
+  };
+  document.querySelectorAll("[data-layer]").forEach(b => b.onclick = () => pick(b.dataset.layer));
+  let saved; try { saved = localStorage.getItem("sp_dash_layer"); } catch {}
+  pick(saved === "street" ? "street" : "dark");
+  zoneLayers = L.layerGroup().addTo(map);
+  routeLayer = L.layerGroup().addTo(map);
+  map.on("click", e => { if (!$("tab-zones").hidden) placeDraft(e.latlng); });
+  new ResizeObserver(() => map.invalidateSize()).observe($("map"));
+}
+function renderMarkers() {
+  if (!map) return;
+  const keep = new Set();
+  for (const [id, m] of members()) {
+    if (!hasPos(m)) continue;
+    keep.add(id);
+    const s = status(m);
+    const icon = L.divIcon({ className: "", iconSize: [34, 34], iconAnchor: [17, 17], popupAnchor: [0, -20],
+      html: `<div class="pin ${s.online ? "on" : "off"}" style="background:${color(m.color)}">${esc([...m.name][0].toUpperCase())}</div>` });
+    const popup = `<b>${esc(m.name)}</b><br>${esc(s.text)}<br>Position from ${when(m.timestamp)}`;
+    if (!markers[id]) markers[id] = L.marker([m.lat, m.lng], { icon, title: m.name, zIndexOffset: 1000 }).bindPopup(popup).addTo(map);
+    else { markers[id].setLatLng([m.lat, m.lng]).setIcon(icon); markers[id].setPopupContent(popup); }
+  }
+  for (const id in markers) if (!keep.has(id)) { markers[id].remove(); delete markers[id]; }
+}
+$("fitAll").onclick = () => {
+  const pts = members().filter(([, m]) => hasPos(m)).map(([, m]) => [m.lat, m.lng]);
+  if (!map) return;
+  accRing?.remove();
+  pts.length ? map.fitBounds(pts, { padding: [60, 60], maxZoom: 16 }) : map.setView(CENTER, 14);
+};
+
+/* ---------- tabs ---------- */
+function showTab(name) {
+  for (const t of ["family", "history", "zones"]) {
+    $(`tab-${t}`).hidden = t !== name;
+    document.querySelector(`[data-tab=${t}]`).setAttribute("aria-selected", t === name);
+  }
+  if (name !== "zones") closeZoneForm();
+  $("hint").hidden = name !== "zones" || !!draft;
+  $("map").classList.toggle("placing", name === "zones");
+  if (name !== "history") clearRoute(); else loadRoute();
+}
+document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+
+/* ---------- route history ---------- */
+function renderMemberSelect() {
+  const sel = $("histMember"), prev = sel.value;
+  sel.innerHTML = members().map(([id, m]) => `<option value="${esc(id)}">${esc(m.name)}</option>`).join("");
+  if (live[prev]) sel.value = prev;
+  if (!$("tab-history").hidden && sel.value !== prev) loadRoute();
+}
+$("histMember").onchange = $("histDate").onchange = () => loadRoute();
+const shiftDay = n => {
+  const d = new Date(($("histDate").value || dayKey(Date.now())) + "T12:00:00"); d.setDate(d.getDate() + n);
+  const key = dayKey(d.getTime()); if (key > dayKey(Date.now())) return;
+  $("histDate").value = key; loadRoute();
+};
+$("prevDay").onclick = () => shiftDay(-1); $("nextDay").onclick = () => shiftDay(1);
+function clearRoute() {
+  route.unsub?.(); route = { unsub: null, points: [], fit: false };
+  routeLayer?.clearLayers();
+  $("stats").hidden = $("histActions").hidden = $("stopsTitle").hidden = true;
+  $("stops").innerHTML = "";
+}
+function loadRoute() {
+  clearRoute();
+  const id = $("histMember").value, date = $("histDate").value;
+  if (!db || !id || !date) { $("histNote").textContent = "Choose a person and date."; return; }
+  $("histNote").textContent = "Loading…";
+  route.fit = true;
+  route.unsub = fb.onValue(ref(`routes/${id}/${date}`), s => {
+    route.points = Object.values(s.val() || {}).filter(p => hasPos(p) && num(p.timestamp)).sort((a, b) => a.timestamp - b.timestamp);
+    drawRoute();
+  }, dbFail);
+}
+// Drops poor fixes and impossible jumps, ignores standing-still jitter, and splits at recording gaps.
+function analyse(raw) {
+  let pts = raw.filter(p => !(p.accuracy > 150));
+  if (pts.length < 2) pts = raw;
+  const clean = []; let rejected = 0;
+  for (const p of pts) {
+    const q = clean.at(-1);
+    if (q && rejected < 3 && dist(q, p) / Math.max(1, (p.timestamp - q.timestamp) / 1000) > 70) { rejected++; continue; }
+    rejected = 0; clean.push(p);
+  }
+  let total = 0, gapTotal = 0, anchor = clean[0], top = 0;
+  const segments = clean.length ? [[clean[0]]] : [], gaps = [];
+  for (let i = 1; i < clean.length; i++) {
+    const p = clean[i], q = clean[i - 1];
+    const gap = p.timestamp - q.timestamp > 5 * 60e3 && dist(q, p) > 200;
+    if (gap) { gaps.push([q, p]); segments.push([p]); } else segments.at(-1).push(p);
+    const d = dist(anchor, p);
+    if (d > Math.max(10, Math.min(Math.max(anchor.accuracy || 0, p.accuracy || 0), 50) * .8)) {
+      total += d; if (gap) gapTotal += d; anchor = p;
+    }
+    if (num(p.speed) && p.speed < 70) top = Math.max(top, p.speed);
+  }
+  const stops = [];
+  for (let i = 0; i < clean.length;) {
+    let j = i + 1;
+    while (j < clean.length && dist(clean[i], clean[j]) <= 60) j++;
+    const from = clean[i].timestamp, to = clean[j - 1].timestamp;
+    if (to - from >= 180e3) {
+      const group = clean.slice(i, j), avg = k => group.reduce((s, p) => s + p[k], 0) / group.length;
+      stops.push({ lat: avg("lat"), lng: avg("lng"), from, to }); i = j;
+    } else i++;
+  }
+  return { clean, segments, gaps, stops, total, gapTotal, top };
+}
+// Catmull-Rom curve: passes through every recorded point.
+function smooth(p) {
+  if (p.length < 3) return p.map(q => [q.lat, q.lng]);
+  const out = [];
+  for (let i = 0; i < p.length - 1; i++) {
+    const a = p[i - 1] || p[i], b = p[i], c = p[i + 1], d = p[i + 2] || c;
+    const near = dist(b, c) < 150; // do not invent curves across long straight jumps
+    for (let s = 0; s < (near ? 6 : 1); s++) {
+      const t = s / 6;
+      const f = k => near ? .5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t) : b[k];
+      out.push([f("lat"), f("lng")]);
+    }
+  }
+  out.push([p.at(-1).lat, p.at(-1).lng]);
+  return out;
+}
+function drawRoute() {
+  routeLayer?.clearLayers(); $("stops").innerHTML = "";
+  const has = route.points.length > 0;
+  $("stats").hidden = $("histActions").hidden = !has;
+  $("stopsTitle").hidden = true;
+  if (!has) { $("histNote").textContent = "No synced points for this day. Offline points appear after the phone reconnects."; return; }
+  const a = analyse(route.points);
+  $("histNote").textContent = "Click any dot on the route to see its time and speed. Dashed lines mean nothing was recorded in between.";
+  $("sDist").textContent = `${(a.total / 1000).toFixed(2)} km`;
+  $("sGap").textContent = a.gapTotal > 50 ? `includes ${(a.gapTotal / 1000).toFixed(2)} km straight-line across gaps` : "";
+  $("sStart").textContent = clock(a.clean[0].timestamp);
+  $("sEnd").textContent = clock(a.clean.at(-1).timestamp);
+  $("sCount").textContent = route.points.length;
+  $("sSpeed").textContent = a.top ? `${(a.top * 3.6).toFixed(0)} km/h` : "—";
+  $("stopsTitle").hidden = !a.stops.length;
+  if (!map) return;
+  for (const seg of a.segments) {
+    const line = smooth(seg);
+    L.polyline(line, { color: "#38BDF8", weight: 11, opacity: .2, lineJoin: "round", interactive: false }).addTo(routeLayer);
+    L.polyline(line, { color: "#38BDF8", weight: 4, opacity: .95, lineJoin: "round", lineCap: "round", interactive: false }).addTo(routeLayer);
+  }
+  for (const g of a.gaps) L.polyline(g.map(p => [p.lat, p.lng]), { color: "#38BDF8", weight: 2, dashArray: "6 9", opacity: .7 })
+    .bindPopup(`No points recorded ${clock(g[0].timestamp)} – ${clock(g[1].timestamp)}`).addTo(routeLayer);
+  const mark = (p, fill, radius, html) => L.circleMarker([p.lat, p.lng], { radius, color: "#0B0F19", weight: 2, fillColor: fill, fillOpacity: 1, bubblingMouseEvents: false }).bindPopup(html).addTo(routeLayer);
+  const info = p => `${clock(p.timestamp, true)}<br>${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}<br>${num(p.speed) ? `${(p.speed * 3.6).toFixed(1)} km/h · ` : ""}±${Math.round(p.accuracy)} m`;
+  const step = Math.max(1, Math.ceil(a.clean.length / 250));
+  a.clean.forEach((p, i) => { if (i % step === 0) mark(p, "#BAE6FD", 4.5, info(p)); });
+  a.stops.forEach((s, i) => {
+    const m = mark(s, "#F59E0B", 9, `<b>Stop ${i + 1}</b><br>${clock(s.from)} – ${clock(s.to)} (${dur(s.to - s.from)})`);
+    const b = document.createElement("button");
+    b.className = "item";
+    b.innerHTML = `<b style="color:var(--warn)">${i + 1}</b><span class="grow">${clock(s.from)} – ${clock(s.to)}</span><span class="muted">${dur(s.to - s.from)}</span>`;
+    b.onclick = () => { map.flyTo([s.lat, s.lng], 17, { duration: .7 }); m.openPopup(); };
+    $("stops").append(b);
+  });
+  mark(a.clean[0], "#10B981", 9, `<b>Start</b><br>${info(a.clean[0])}`);
+  mark(a.clean.at(-1), "#38BDF8", 9, `<b>Latest</b><br>${info(a.clean.at(-1))}`);
+  if (route.fit) { fitRoute(); route.fit = false; }
+}
+function fitRoute() { if (map && route.points.length) map.fitBounds(route.points.map(p => [p.lat, p.lng]), { padding: [50, 50], maxZoom: 17 }); }
+$("fitRoute").onclick = fitRoute;
+$("deleteDay").onclick = () => {
+  const id = $("histMember").value, date = $("histDate").value;
+  if (confirm(`Permanently delete ${live[id]?.name || "this member"}'s route for ${date}?`)) save(fb.remove(ref(`routes/${id}/${date}`)), "Route deleted.");
+};
+
+/* ---------- safe zones ---------- */
+for (const name of ["Home - Parbatipur", "College", "Bharatpur Chowk"]) {
+  const b = document.createElement("button"); b.type = "button"; b.textContent = name;
+  b.onclick = () => $("zoneName").value = name; $("presets").append(b);
+}
+function placeDraft(latlng) {
+  const radius = +$("zoneRadius").value;
+  if (!draft) {
+    const marker = L.marker(latlng, { draggable: true, zIndexOffset: 2000,
+      icon: L.divIcon({ className: "", iconSize: [22, 22], iconAnchor: [11, 11], html: '<div class="pin" style="width:22px;height:22px;background:#10B981"></div>' }) }).addTo(map);
+    const circle = L.circle(latlng, { radius, color: "#10B981", dashArray: "6 6", weight: 2, fillOpacity: .15, interactive: false }).addTo(map);
+    draft = { marker, circle };
+    marker.on("drag", () => { circle.setLatLng(marker.getLatLng()); showCoords(); });
+  } else { draft.marker.setLatLng(latlng); draft.circle.setLatLng(latlng); }
+  $("zoneForm").hidden = false; $("hint").hidden = true; showCoords();
+}
+function showCoords() { const p = draft.marker.getLatLng().wrap(); $("zoneCoords").textContent = `Centre ${p.lat.toFixed(5)}, ${p.lng.toFixed(5)} — drag the pin to adjust`; }
+$("zoneRadius").oninput = e => { $("radiusOut").textContent = `${e.target.value} m`; draft?.circle.setRadius(+e.target.value); };
+function closeZoneForm() {
+  draft?.marker.remove(); draft?.circle.remove(); draft = null; editingId = null;
+  $("zoneForm").reset(); $("radiusOut").textContent = "200 m"; $("zoneForm").hidden = true; $("zoneFormTitle").textContent = "New safe zone";
+}
+$("cancelZone").onclick = () => { closeZoneForm(); $("hint").hidden = false; };
+$("zoneForm").onsubmit = e => {
+  e.preventDefault();
+  const name = $("zoneName").value.trim();
+  if (!draft || !name) return;
+  if (!db) return toast("Connect Firebase before saving zones.", "err");
+  const p = draft.marker.getLatLng().wrap();
+  const id = editingId || fb.push(ref("zones")).key;
+  const data = { name, lat: +p.lat.toFixed(6), lng: +p.lng.toFixed(6), radius: +$("zoneRadius").value, createdAt: zones[id]?.createdAt || Date.now() };
+  save(fb.set(ref(`zones/${id}`), data), `Saved “${name}”.`);
+  closeZoneForm(); $("hint").hidden = false;
+};
+function renderZones() {
+  zoneLayers?.clearLayers();
+  const list = Object.entries(zones).filter(([, z]) => hasPos(z) && num(z.radius)).sort((a, b) => String(a[1].name).localeCompare(b[1].name));
+  if (map) for (const [, z] of list) {
+    L.circle([z.lat, z.lng], { radius: z.radius, color: "#10B981", weight: 1.5, fillOpacity: .09, interactive: false })
+      .bindTooltip(esc(z.name), { permanent: true, direction: "top", className: "zone-label" }).addTo(zoneLayers);
+  }
+  $("zoneList").innerHTML = list.map(([id, z]) => `<div class="card">
+      <b>${esc(z.name)}</b><p class="muted small">${z.radius} m radius · ${z.lat.toFixed(5)}, ${z.lng.toFixed(5)}</p>
+      <div class="actions" style="margin-top:8px"><button data-act="fly" data-id="${esc(id)}">View</button><button data-act="edit" data-id="${esc(id)}">Edit</button><button class="danger" data-act="del" data-id="${esc(id)}">Delete</button></div></div>`).join("")
+    || '<p class="muted small">No safe zones yet.</p>';
+}
+$("zoneList").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const { act, id } = b.dataset, z = zones[id]; if (!z) return;
+  if (act === "fly") map?.flyTo([z.lat, z.lng], 16);
+  if (act === "edit" && map) {
+    closeZoneForm(); editingId = id;
+    $("zoneName").value = z.name; $("zoneRadius").value = z.radius; $("radiusOut").textContent = `${z.radius} m`;
+    $("zoneFormTitle").textContent = "Edit safe zone";
+    placeDraft(L.latLng(z.lat, z.lng)); map.flyTo([z.lat, z.lng], 16); $("zoneForm").scrollIntoView({ block: "nearest" });
+  }
+  if (act === "del" && confirm(`Delete safe zone “${z.name}”?`)) { if (editingId === id) closeZoneForm(); save(fb.remove(ref(`zones/${id}`)), "Zone deleted."); }
+};
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(e => console.warn("Service worker not registered", e));
+let savedPin; try { savedPin = sessionStorage.getItem("sp_dash_pin") || localStorage.getItem("sp_dash_pin"); } catch {}
+if (savedPin && /^[A-Z0-9]{4,32}$/.test(savedPin)) unlock(savedPin);
+</script>
+</body>
+</html>

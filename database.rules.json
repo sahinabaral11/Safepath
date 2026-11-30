@@ -1,0 +1,42 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "families": {
+      "$pin": {
+        ".read": "$pin.length >= 4 && $pin.length <= 32 && $pin.matches(/^[A-Z0-9]+$/)",
+        ".write": "$pin.length >= 4 && $pin.length <= 32 && $pin.matches(/^[A-Z0-9]+$/)",
+        "live": {
+          "$member": {
+            "name": { ".validate": "newData.isString() && newData.val().length <= 30" },
+            "color": { ".validate": "newData.isString() && newData.val().matches(/^#[0-9A-Fa-f]+$/)" },
+            "lat": { ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90" },
+            "lng": { ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180" }
+          }
+        },
+        "routes": {
+          "$member": {
+            "$date": {
+              "$point": {
+                ".validate": "newData.hasChildren(['lat','lng','timestamp'])",
+                "lat": { ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90" },
+                "lng": { ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180" },
+                "timestamp": { ".validate": "newData.isNumber()" }
+              }
+            }
+          }
+        },
+        "zones": {
+          "$zone": {
+            ".validate": "newData.hasChildren(['name','lat','lng','radius'])",
+            "name": { ".validate": "newData.isString() && newData.val().length <= 40" },
+            "radius": { ".validate": "newData.isNumber() && newData.val() >= 100 && newData.val() <= 1000" }
+          }
+        },
+        "events": {
+          "$event": { ".validate": "newData.hasChildren(['type','at','memberId','name'])" }
+        }
+      }
+    }
+  }
+}

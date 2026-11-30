@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>SafePath Tracker</title>
+<meta name="theme-color" content="#0B0F19">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SafePath">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" crossorigin href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<style>
+:root{--bg:#0B0F19;--card:rgba(17,24,39,.78);--line:rgba(255,255,255,.08);--text:#E5E7EB;--muted:#94A3B8;--safe:#10B981;--warn:#F59E0B;--route:#38BDF8;--danger:#F87171}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html{background:var(--bg)}
+body{font-family:Inter,system-ui,sans-serif;color:var(--text);min-height:100dvh;font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent;
+ background:radial-gradient(60rem 30rem at 15% -5%,rgba(56,189,248,.13),transparent 60%),radial-gradient(50rem 30rem at 100% 100%,rgba(16,185,129,.11),transparent 60%),var(--bg)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:rgba(255,255,255,.05);border-radius:14px;padding:12px 16px;font-weight:600;min-height:46px}
+button:active{transform:scale(.98)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--route);outline-offset:2px}
+.primary{background:linear-gradient(135deg,#10B981,#059669);border-color:transparent;color:#03150F}
+.stop{background:rgba(248,113,113,.14);border-color:rgba(248,113,113,.45);color:#FCA5A5}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 12px 40px rgba(0,0,0,.28)}
+.muted{color:var(--muted)}
+.small{font-size:12.5px;line-height:1.5}
+input[type=text],input[type=password]{width:100%;background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:14px;padding:14px;font-size:17px}
+.gate{min-height:100dvh;display:grid;place-items:center;padding:20px}
+.gate .card{width:100%;max-width:380px;padding:28px 22px;display:grid;gap:14px;text-align:center}
+.logo{width:68px;height:68px;margin:0 auto;border-radius:20px}
+#pinInput{text-align:center;font-size:26px;font-weight:700;letter-spacing:.35em}
+.check{display:flex;gap:8px;align-items:center;justify-content:center;font-size:13px;color:var(--muted)}
+.swatches{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+.swatch{width:44px;height:44px;min-height:44px;border-radius:50%;padding:0;border:3px solid transparent}
+.swatch[aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.18)}
+main{max-width:520px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom));display:grid;gap:12px}
+header{display:flex;align-items:center;gap:12px}
+.avatar{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#06101A;font-size:19px;flex:none}
+header h1{font-size:18px;line-height:1.2}
+header>div{flex:1;min-width:0}
+.pill{display:inline-flex;align-items:center;gap:7px;border-radius:99px;padding:7px 12px;font-size:12px;font-weight:700;border:1px solid;white-space:nowrap}
+.pill::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 10px currentColor}
+.pill.on{color:var(--safe);border-color:rgba(16,185,129,.4);background:rgba(16,185,129,.1)}
+.pill.off{color:var(--warn);border-color:rgba(245,158,11,.4);background:rgba(245,158,11,.1)}
+.banner{border-radius:18px;padding:14px 16px;border:1px solid;display:grid;gap:4px;font-size:13px;line-height:1.45}
+.banner b{font-size:15px}
+.banner.safe{background:rgba(16,185,129,.13);border-color:rgba(16,185,129,.5);color:#A7F3D0}
+.banner.warn{background:rgba(245,158,11,.12);border-color:rgba(245,158,11,.55);color:#FDE68A}
+.banner.err{background:rgba(248,113,113,.12);border-color:rgba(248,113,113,.5);color:#FECACA}
+#offlineBadge{animation:glow 1.8s ease-in-out infinite}
+@keyframes glow{50%{box-shadow:0 0 28px rgba(245,158,11,.5)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+#trackBtn{width:100%;font-size:17px;min-height:58px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.metric{background:rgba(255,255,255,.035);border:1px solid var(--line);border-radius:14px;padding:10px 12px;min-width:0}
+.metric span{display:block;font-size:11.5px;color:var(--muted)}
+.metric strong{font-size:18px;white-space:nowrap}
+.metric.q strong{color:var(--warn)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.switch{position:relative;width:54px;height:32px;flex:none}
+.switch input{position:absolute;opacity:0;width:100%;height:100%;cursor:pointer;z-index:1}
+.switch i{position:absolute;inset:0;border-radius:99px;background:#334155;transition:.2s}
+.switch i::after{content:"";position:absolute;width:26px;height:26px;left:3px;top:3px;border-radius:50%;background:#fff;transition:.2s}
+.switch input:checked+i{background:var(--safe)}
+.switch input:checked+i::after{transform:translateX(22px)}
+.switch input:focus-visible+i{outline:2px solid var(--route);outline-offset:2px}
+#map{height:230px;border-radius:14px;background:#0F172A;overflow:hidden;isolation:isolate}
+.layers{display:flex;gap:6px}
+.layers button{min-height:32px;padding:4px 12px;font-size:12px;border-radius:99px}
+.layers button[aria-pressed=true]{background:rgba(56,189,248,.18);border-color:var(--route);color:#BAE6FD}
+.tiles-dark{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9) saturate(.55)}
+.leaflet-container{font-family:inherit;background:#0F172A}
+.leaflet-control-attribution{background:rgba(11,15,25,.8)!important;color:#94A3B8!important}
+.leaflet-control-attribution a{color:#BAE6FD!important}
+.checkins{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.checkins button{font-size:12.5px;padding:10px 4px;line-height:1.3;min-height:68px}
+.checkins b{display:block;font-size:21px}
+#toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);background:#F8FAFC;color:#0F172A;padding:12px 18px;border-radius:14px;font-size:13.5px;font-weight:600;z-index:2000;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+footer{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+footer button{font-size:13px}
+</style>
+</head>
+<body>
+
+<section class="gate" id="pinGate">
+  <form class="card" id="pinForm" autocomplete="off">
+    <img class="logo" src="icon-192.png" alt="">
+    <h1>SafePath</h1>
+    <p class="muted small">Enter your Family Access PIN. Everyone in your family uses the same one.</p>
+    <input id="pinInput" type="password" maxlength="32" autocapitalize="characters" autocorrect="off" spellcheck="false" aria-label="Family Access PIN" placeholder="••••••">
+    <label class="check"><input type="checkbox" id="showPin"> Show PIN</label>
+    <label class="check"><input type="checkbox" id="rememberPin"> Stay unlocked on this phone</label>
+    <p class="small" id="pinHint" role="status" style="color:var(--warn)"></p>
+    <button class="primary" type="submit">Unlock</button>
+  </form>
+</section>
+
+<section class="gate" id="profileGate" hidden>
+  <form class="card" id="profileForm">
+    <h2>Who's carrying this phone?</h2>
+    <input id="nameInput" type="text" maxlength="30" required placeholder="Your name (e.g. Aama, Sita)" aria-label="Your name">
+    <p class="muted small">Pick your map colour</p>
+    <div class="swatches" id="swatches"></div>
+    <button class="primary" type="submit">Save profile</button>
+  </form>
+</section>
+
+<main id="app" hidden>
+  <header>
+    <div class="avatar" id="avatar"></div>
+    <div><h1 id="whoName"></h1><p class="muted small" id="whoSub"></p></div>
+    <span class="pill off" id="netPill">Offline</span>
+  </header>
+
+  <div class="banner err" id="setupBanner" hidden></div>
+  <div class="banner err" id="gpsBanner" role="alert" hidden></div>
+  <div class="banner warn" id="offlineBadge" role="status" hidden>
+    <b>● Offline Recording Active</b>
+    <span><strong id="offlineCount">0</strong> points saved on this phone. They upload when internet returns.</span>
+  </div>
+  <div class="banner safe" id="zoneBanner" role="status" hidden><b id="zoneTitle"></b><span id="zoneText"></span></div>
+
+  <section class="card">
+    <button id="trackBtn" class="primary">Start tracking</button>
+    <div class="grid">
+      <div class="metric"><span>Latitude</span><strong id="mLat">—</strong></div>
+      <div class="metric"><span>Longitude</span><strong id="mLng">—</strong></div>
+      <div class="metric"><span>Speed</span><strong id="mSpeed">—</strong></div>
+      <div class="metric"><span>GPS accuracy</span><strong id="mAcc">—</strong></div>
+      <div class="metric q"><span>Queued points</span><strong id="mQueue">0</strong></div>
+      <div class="metric"><span>Last upload</span><strong id="mSync">never</strong></div>
+    </div>
+    <p class="muted small" id="fixAge" style="margin-top:10px">No GPS fix yet.</p>
+    <button id="syncBtn" style="width:100%;margin-top:8px">Sync now</button>
+  </section>
+
+  <section class="card">
+    <div class="row">
+      <div><b>Keep screen awake</b><p class="muted small" id="wakeStatus">Stops the screen from sleeping during a trip.</p></div>
+      <label class="switch"><input type="checkbox" id="wakeToggle" aria-label="Keep screen awake"><i></i></label>
+    </div>
+    <p class="small" style="color:var(--warn);margin-top:8px">Keep SafePath open and visible. Phones pause GPS for web apps when the screen is locked or you switch apps.</p>
+  </section>
+
+  <section class="card">
+    <b>Quick check-in</b>
+    <div class="checkins">
+      <button data-checkin="safe"><b>✅</b>Reached Safely</button>
+      <button data-checkin="otw"><b>🚶</b>On the Way</button>
+      <button data-checkin="pickup"><b>🚗</b>Need Pickup</button>
+    </div>
+    <p class="muted small" id="checkinStatus" style="margin-top:10px">Offline check-ins are not delivered until internet returns. For emergencies, call.</p>
+  </section>
+
+  <section class="card">
+    <div class="row" style="margin-bottom:10px"><b>Today's trail</b>
+      <div class="layers"><button data-layer="dark" aria-pressed="true">Dark</button><button data-layer="street" aria-pressed="false">Street</button></div>
+    </div>
+    <div id="map"></div>
+  </section>
+
+  <footer>
+    <button id="installBtn" hidden>Install app</button>
+    <button id="editBtn">Edit profile</button>
+    <button id="lockBtn">Lock / change PIN</button>
+  </footer>
+  <p class="muted small" id="installHint" style="text-align:center" hidden>To install on iPhone: open in Safari, tap Share, then “Add to Home Screen”.</p>
+</main>
+<div id="toast" role="status" hidden></div>
+
+<script type="module">
+// PASTE FIREBASE CONFIG HERE  (Firebase console → Project settings → Your apps → Web)
+const firebaseConfig = {
+  apiKey: "AIzaSyAhKdsB1RbPAq-Drc_qEXjdKJgaOPb3xT4",
+  authDomain: "safepath-34fae.firebaseapp.com",
+  databaseURL: "https://safepath-34fae-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "safepath-34fae",
+  storageBucket: "safepath-34fae.firebasestorage.app",
+  messagingSenderId: "518203988196",
+  appId: "1:518203988196:web:d9152ba48d4a00116874f1",
+  measurementId: "G-LBNKWPYYD1"
+};
+// Optional free key from https://carto.com/basemaps/apikey — leave "" to use darkened OpenStreetMap tiles.
+const CARTO_API_KEY = "";
+
+const SDK = "https://www.gstatic.com/firebasejs/13.4.0";
+const CONFIGURED = /^https:\/\//.test(firebaseConfig.databaseURL);
+const CENTER = [27.6248, 84.3644];
+const COLORS = ["#38BDF8", "#10B981", "#F472B6", "#A78BFA", "#FB923C", "#FACC15"];
+const BATCH = 500, MAX_QUEUE = 20000, FRESH_MS = 5 * 60e3;
+const CHECKINS = { safe: "Reached Safely", otw: "On the Way", pickup: "Need Pickup" };
+
+const $ = id => document.getElementById(id);
+
+/* ---------- storage (survives private mode / quota errors) ---------- */
+const memory = new Map();
+const store = {
+  get(key, fallback = null) {
+    try {
+      const raw = memory.has(key) ? memory.get(key) : localStorage.getItem(key);
+      return raw === null ? fallback : JSON.parse(raw);
+    } catch { return fallback; }
+  },
+  set(key, value) {
+    const raw = JSON.stringify(value);
+    try { localStorage.setItem(key, raw); memory.delete(key); return true; }
+    catch { memory.set(key, raw); return false; }
+  },
+  del(key) { memory.delete(key); try { localStorage.removeItem(key); } catch {} }
+};
+const session = {
+  get() { try { return sessionStorage.getItem("sp_pin"); } catch { return null; } },
+  set(v) { try { sessionStorage.setItem("sp_pin", v); } catch {} },
+  del() { try { sessionStorage.removeItem("sp_pin"); } catch {} }
+};
+
+/* ---------- state ---------- */
+let pin = null, profile = store.get("sp_profile"), memberId = store.get("sp_memberId");
+if (!memberId) { memberId = "m" + crypto.getRandomValues(new Uint32Array(2)).join("").slice(0, 14); store.set("sp_memberId", memberId); }
+let fb = null, db = null, connected = false, disconnectedSince = Date.now(), sdkFailed = false, dbError = "";
+let watchId = null, tracking = false, lastFix = null, lastRecorded = null, lastLiveAt = 0;
+let zones = {}, battery = null, wakeLock = null, flushing = null;
+let map = null, trail = null, dot = null, layers = null;
+
+/* ---------- helpers ---------- */
+const dist = (a, b) => { // Haversine, metres
+  const R = 6371008.8, rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+};
+const dayKey = ts => { const d = new Date(ts); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const clock = ts => new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const ago = ts => { const s = Math.max(0, Math.round((Date.now() - ts) / 1000)); return s < 60 ? `${s}s ago` : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : `${Math.floor(s / 86400)} d ago`; };
+const withTimeout = (p, ms = 20000) => new Promise((res, rej) => {
+  const t = setTimeout(() => rej(new Error("timeout")), ms);
+  p.then(v => { clearTimeout(t); res(v); }, e => { clearTimeout(t); rej(e); });
+});
+let toastTimer;
+function toast(msg) { $("toast").textContent = msg; $("toast").hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").hidden = true, 3500); }
+const isLinked = () => CONFIGURED && !!db && connected && navigator.onLine;
+
+/* ---------- offline queue ---------- */
+const queue = () => { const q = store.get("offlineBreadcrumbs", []); return Array.isArray(q) ? q : []; };
+const mine = () => queue().filter(p => p.pin === pin);
+function enqueue(point) {
+  let q = queue();
+  q.push(point);
+  const thin = list => { const half = list.length >> 1; return list.filter((_, i) => i >= half || i % 2 === 0); };
+  if (q.length > MAX_QUEUE) q = thin(q);
+  // If storage is full, drop every other point from the older half instead of losing new ones.
+  for (let i = 0; i < 4 && !store.set("offlineBreadcrumbs", q); i++) { q = thin(q); toast("Phone storage is nearly full. Older points were thinned."); }
+}
+
+/* ---------- PIN gate ---------- */
+const cleanPin = v => v.trim().toUpperCase();
+$("showPin").onchange = e => $("pinInput").type = e.target.checked ? "text" : "password";
+$("pinInput").oninput = () => {
+  const v = cleanPin($("pinInput").value);
+  $("pinHint").textContent = v && v.length < 8 ? "Short PINs can be guessed. 8 or more random characters is much safer." : "";
+};
+$("pinForm").onsubmit = e => {
+  e.preventDefault();
+  const v = cleanPin($("pinInput").value);
+  if (!/^[A-Z0-9]{4,32}$/.test(v)) { $("pinHint").textContent = "Use 4 to 32 letters and numbers, no spaces."; return; }
+  if ($("rememberPin").checked) store.set("sp_pin", v);
+  session.set(v);
+  unlock(v);
+};
+function unlock(v) {
+  pin = v;
+  $("pinGate").hidden = true;
+  profile ? startApp() : showProfile();
+}
+$("lockBtn").onclick = async () => {
+  const n = mine().length + store.get("offlineCheckins", []).filter(c => c.pin === pin).length;
+  if (n && !confirm(`${n} items are still waiting to upload. They stay on this phone until you unlock with the same PIN again. Lock now?`)) return;
+  stopTracking(); store.set("sp_tracking", false);
+  if (isLinked()) await withTimeout(fb.update(mref(`live/${memberId}`), { online: false, tracking: false }), 3000).catch(() => {});
+  session.del(); store.del("sp_pin"); location.reload();
+};
+
+/* ---------- profile ---------- */
+let pickedColor = profile?.color || COLORS[0];
+COLORS.forEach((c, i) => {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "swatch"; b.style.background = c; b.dataset.color = c;
+  b.setAttribute("aria-label", ["Cyan", "Emerald", "Pink", "Violet", "Orange", "Yellow"][i]);
+  b.onclick = () => { pickedColor = c; paintSwatches(); };
+  $("swatches").append(b);
+});
+const paintSwatches = () => [...$("swatches").children].forEach(b => b.setAttribute("aria-pressed", b.dataset.color === pickedColor));
+function showProfile() { $("app").hidden = true; $("profileGate").hidden = false; $("nameInput").value = profile?.name || ""; paintSwatches(); }
+$("editBtn").onclick = showProfile;
+$("profileForm").onsubmit = e => {
+  e.preventDefault();
+  const name = $("nameInput").value.trim();
+  if (!name) return;
+  profile = { name, color: pickedColor };
+  store.set("sp_profile", profile);
+  $("profileGate").hidden = true;
+  startApp();
+};
+
+/* ---------- app start ---------- */
+let started = false;
+function startApp() {
+  $("app").hidden = false;
+  $("avatar").textContent = profile.name[0].toUpperCase();
+  $("avatar").style.background = profile.color;
+  $("whoName").textContent = profile.name;
+  if (started) { dot?.setStyle({ fillColor: profile.color }); publishLive(true); return; }
+  started = true;
+  zones = store.get(`sp_zones_${pin}`, {});
+  const saved = store.get("sp_lastFix");
+  if (saved?.pin === pin) { lastFix = saved; }
+  if (!CONFIGURED) showSetup("Firebase is not configured. Points are saved on this phone only. Paste your config into tracker.html.");
+  initMap(); initBattery(); render();
+  connectFirebase();
+  if (store.get("sp_wake")) { $("wakeToggle").checked = true; requestWake(); }
+  if (store.get("sp_tracking")) startTracking();
+  setInterval(tick, 1000);
+  setInterval(() => { flush(); retrySdk(); }, 20000);
+  setInterval(() => publishLive(true), 45000);
+}
+function showSetup(msg) { $("setupBanner").textContent = msg; $("setupBanner").hidden = !msg; }
+
+/* ---------- Firebase ---------- */
+const mref = path => fb.ref(db, `families/${pin}/${path}`);
+async function connectFirebase() {
+  if (!CONFIGURED) return;
+  try {
+    const [appMod, dbMod] = await Promise.all([import(`${SDK}/firebase-app.js`), import(`${SDK}/firebase-database.js`)]);
+    fb = dbMod;
+    db = fb.getDatabase(appMod.initializeApp(firebaseConfig));
+  } catch (err) {
+    console.error("Firebase failed to load", err);
+    sdkFailed = true; return;
+  }
+  fb.onValue(fb.ref(db, ".info/connected"), snap => {
+    const was = connected;
+    connected = snap.val() === true;
+    if (!connected && was) disconnectedSince = Date.now();
+    render();
+    if (connected) onReconnect();
+  });
+  fb.onValue(mref("zones"), snap => {
+    zones = snap.val() || {};
+    store.set(`sp_zones_${pin}`, zones);
+    evaluateZone(); render();
+  }, dbFail);
+}
+function dbFail(err) {
+  console.error(err);
+  dbError = /permission/i.test(err.message) ? "Firebase refused access. Check that the security rules are published and your PIN uses only letters and numbers." : `Database error: ${err.message}`;
+  showSetup(dbError);
+}
+// If the SDK could not download (first run without internet), reload once it is reachable.
+async function retrySdk() {
+  if (!sdkFailed || !navigator.onLine) return;
+  let n = 0; try { n = +sessionStorage.getItem("sp_reloads") || 0; } catch {}
+  if (n >= 3) { showSetup("Could not load Firebase. Check your connection or content blocker, then reopen the app."); return; }
+  try {
+    await withTimeout(fetch(`${SDK}/firebase-database.js`), 8000);
+    sessionStorage.setItem("sp_reloads", n + 1); location.reload();
+  } catch {}
+}
+async function onReconnect() {
+  try {
+    // Server marks us offline automatically if the connection drops.
+    await fb.onDisconnect(mref(`live/${memberId}/online`)).set(false);
+  } catch (e) { dbFail(e); }
+  publishLive(true);
+  await flush();
+  evaluateZone();
+  if (!tracking) refreshFix();
+}
+
+/* ---------- sync ---------- */
+function flush() {
+  if (flushing) return flushing;
+  if (!isLinked()) return Promise.resolve();
+  flushing = (async () => {
+    let sent = 0;
+    try {
+      for (;;) {
+        const batch = mine().slice(0, BATCH);
+        if (!batch.length) break;
+        const updates = {};
+        for (const p of batch) {
+          updates[`routes/${p.mid}/${dayKey(p.timestamp)}/p${p.timestamp}`] =
+            { lat: p.lat, lng: p.lng, accuracy: p.accuracy, speed: p.speed, timestamp: p.timestamp };
+        }
+        await withTimeout(fb.update(mref(""), updates));
+        // Remove only what the server confirmed; points recorded meanwhile stay queued.
+        const done = new Set(batch.map(p => `${p.pin}|${p.timestamp}`));
+        store.set("offlineBreadcrumbs", queue().filter(p => !done.has(`${p.pin}|${p.timestamp}`)));
+        sent += batch.length;
+        render();
+      }
+      sent += await flushCheckins();
+      if (sent) {
+        store.set(`sp_lastSync_${pin}`, Date.now());
+        await publishLive(true);
+        evaluateZone();
+        if (sent > 3) toast(`Synced ${sent} saved items to your family.`);
+      }
+      if (dbError) { dbError = ""; showSetup(""); }
+    } catch (err) {
+      if (err.message !== "timeout") dbFail(err);
+    }
+  })().finally(() => { flushing = null; render(); });
+  return flushing;
+}
+async function flushCheckins() {
+  const list = store.get("offlineCheckins", []).filter(c => c.pin === pin).sort((a, b) => a.at - b.at);
+  if (!list.length) return 0;
+  const updates = {};
+  for (const c of list) {
+    const { pin: _, ...data } = c;
+    updates[`events/${c.at}_${c.memberId}_${c.type}`] = data;
+  }
+  const { pin: _, memberId: __, name: ___, ...latest } = list.at(-1);
+  updates[`live/${memberId}/checkin`] = latest;
+  updates[`live/${memberId}/name`] = profile.name;
+  updates[`live/${memberId}/color`] = profile.color;
+  await withTimeout(fb.update(mref(""), updates));
+  const done = new Set(list.map(c => c.at));
+  store.set("offlineCheckins", store.get("offlineCheckins", []).filter(c => !(c.pin === pin && done.has(c.at))));
+  $("checkinStatus").textContent = `Delivered “${CHECKINS[list.at(-1).type]}” (tapped ${clock(list.at(-1).at)}).`;
+  return list.length;
+}
+async function publishLive(force = false) {
+  if (!isLinked() || !profile) return;
+  if (!force && Date.now() - lastLiveAt < 10000) return;
+  lastLiveAt = Date.now();
+  const data = {
+    name: profile.name, color: profile.color, online: true, tracking,
+    lastSeen: fb.serverTimestamp(), queued: mine().length,
+    battery: battery ? Math.round(battery.level * 100) : null,
+    charging: battery ? battery.charging : null
+  };
+  if (lastFix?.pin === pin) {
+    const { lat, lng, accuracy, speed, timestamp } = lastFix;
+    const z = currentZone();
+    Object.assign(data, { lat, lng, accuracy, speed, timestamp, zoneId: z?.id ?? null, zoneName: z?.name ?? null });
+  }
+  try { await withTimeout(fb.update(mref(`live/${memberId}`), data)); }
+  catch (e) { if (e.message !== "timeout") dbFail(e); }
+}
+
+/* ---------- safe zones ---------- */
+function currentZone() {
+  const id = store.get(`sp_inZone_${pin}`);
+  return id && zones[id] ? { id, ...zones[id] } : null;
+}
+function evaluateZone() {
+  if (!pin || !lastFix || lastFix.pin !== pin || Date.now() - lastFix.timestamp > FRESH_MS) return;
+  const prev = currentZone();
+  let next = null;
+  // Stay "inside" until clearly outside (hysteresis stops edge flapping).
+  if (prev && dist(lastFix, prev) <= prev.radius + Math.max(30, Math.min(lastFix.accuracy, 100))) next = prev;
+  // Enter only with a reasonably precise fix.
+  const candidates = Object.entries(zones).map(([id, z]) => ({ id, ...z, d: dist(lastFix, z) }))
+    .filter(z => z.d <= z.radius && lastFix.accuracy <= Math.max(60, z.radius * 0.6))
+    .sort((a, b) => a.d - b.d);
+  if (candidates[0] && (!next || candidates[0].d < dist(lastFix, next))) next = candidates[0];
+  next ? store.set(`sp_inZone_${pin}`, next.id) : store.del(`sp_inZone_${pin}`);
+  if (!next) { store.del(`sp_told_${pin}`); store.del(`sp_arrival_${pin}`); showZone(null); return; }
+  const told = store.get(`sp_told_${pin}`) === next.id;
+  showZone(next, told);
+  if (!told && isLinked()) announceArrival(next, lastFix);
+}
+let telling = null;
+async function announceArrival(zone, fix) {
+  if (telling === zone.id) return;
+  telling = zone.id;
+  // Reuse the same event key on retries so the family never sees duplicates.
+  let pending = store.get(`sp_arrival_${pin}`);
+  if (pending?.zone !== zone.id) store.set(`sp_arrival_${pin}`, pending = { zone: zone.id, at: fix.timestamp, lat: fix.lat, lng: fix.lng });
+  try {
+    await publishLive(true);
+    await withTimeout(fb.update(mref(`events/${pending.at}_${memberId}_arrival`),
+      { type: "arrival", at: pending.at, memberId, name: profile.name, zoneName: zone.name, lat: pending.lat, lng: pending.lng }));
+    store.set(`sp_told_${pin}`, zone.id);
+    store.del(`sp_arrival_${pin}`);
+    if (currentZone()?.id === zone.id) { showZone(zone, true); navigator.vibrate?.([120, 60, 120]); }
+  } catch (e) {
+    if (e.message !== "timeout") dbFail(e);
+  } finally { telling = null; }
+}
+function showZone(z, delivered) {
+  $("zoneBanner").hidden = !z;
+  if (!z) return;
+  $("zoneTitle").textContent = delivered ? `Safe Arrival at ${z.name}` : `You're inside ${z.name}`;
+  $("zoneText").textContent = delivered
+    ? (isLinked() ? "Your family can see you're in this safe zone." : "You're offline now. Your family sees your last upload.")
+    : "Your family has NOT been told yet. This sends when internet returns.";
+}
+
+/* ---------- GPS ---------- */
+const GEO = { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 };
+$("trackBtn").onclick = () => {
+  if (tracking) { stopTracking(); store.set("sp_tracking", false); publishLive(true); return; }
+  store.set("sp_tracking", true);
+  if (!$("wakeToggle").checked) { $("wakeToggle").checked = true; store.set("sp_wake", true); requestWake(); }
+  navigator.storage?.persist?.().catch(() => {});
+  startTracking();
+};
+function startTracking() {
+  if (!("geolocation" in navigator)) return gpsError("This browser has no location support.");
+  if (!window.isSecureContext) return gpsError("Location only works over HTTPS. Open the GitHub Pages https:// address.");
+  if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+  tracking = true; lastRecorded = null;
+  watchId = navigator.geolocation.watchPosition(onPosition, onGeoError, GEO);
+  render();
+}
+function stopTracking() {
+  if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+  watchId = null; tracking = false; render();
+}
+function refreshFix() {
+  if (!navigator.geolocation || !navigator.permissions) return;
+  navigator.permissions.query({ name: "geolocation" }).then(s => {
+    if (s.state === "granted") navigator.geolocation.getCurrentPosition(onPosition, () => {}, GEO);
+  }).catch(() => {});
+}
+function onPosition({ coords, timestamp }) {
+  // Some devices report odd timestamps; fall back to the phone clock.
+  const ts = Math.abs(Date.now() - timestamp) < 86400e3 ? Math.round(timestamp) : Date.now();
+  if (lastFix?.pin === pin && ts < lastFix.timestamp) return;
+  lastFix = {
+    pin, lat: +coords.latitude.toFixed(6), lng: +coords.longitude.toFixed(6),
+    accuracy: Math.round(coords.accuracy),
+    speed: Number.isFinite(coords.speed) && coords.speed >= 0 ? +coords.speed.toFixed(2) : null,
+    timestamp: ts
+  };
+  store.set("sp_lastFix", lastFix);
+  $("gpsBanner").hidden = true;
+  if (tracking) record(lastFix);
+  evaluateZone();
+  publishLive();
+  render();
+}
+// Every point goes through the queue first, so nothing is lost if "online" turns out to be wrong.
+function record(fix) {
+  const dt = lastRecorded ? fix.timestamp - lastRecorded.timestamp : Infinity;
+  const moved = lastRecorded ? dist(lastRecorded, fix) : Infinity;
+  const precise = fix.accuracy <= 100;
+  const due = (precise && dt >= 5000 && moved >= Math.max(10, Math.min(fix.accuracy, 50) * 0.5))
+    || (dt >= 60000 && fix.accuracy <= 1000);
+  if (!due) return;
+  lastRecorded = fix;
+  enqueue({ ...fix, mid: memberId });
+  drawPoint(fix);
+  flush();
+}
+function onGeoError(err) {
+  if (err.code === 1) {
+    stopTracking(); store.set("sp_tracking", false);
+    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent);
+    gpsError("Location permission is blocked. " + (ios
+      ? "Open iPhone Settings → Privacy & Security → Location Services (on) → Safari Websites → While Using, and turn on Precise Location. Then tap Start tracking."
+      : "Tap the lock or settings icon beside the address (or long-press the app icon → App info → Permissions), allow Location, then tap Start tracking."));
+  } else if (err.code === 2) gpsError("GPS position unavailable. Turn on Location and move outdoors or near a window. Still trying…");
+  else gpsError("Waiting for GPS. The first fix without internet can take a few minutes under open sky.");
+}
+function gpsError(msg) { $("gpsBanner").textContent = msg; $("gpsBanner").hidden = false; }
+
+/* ---------- wake lock ---------- */
+async function requestWake() {
+  if (!("wakeLock" in navigator)) {
+    $("wakeStatus").textContent = "Not supported here. Set your screen timeout to the longest option.";
+    $("wakeToggle").checked = false; $("wakeToggle").disabled = true; return;
+  }
+  if (document.visibilityState !== "visible" || (wakeLock && !wakeLock.released)) return;
+  try {
+    wakeLock = await navigator.wakeLock.request("screen");
+    if (!$("wakeToggle").checked) return releaseWake();
+    $("wakeStatus").textContent = "Active: the screen will stay on.";
+    wakeLock.addEventListener("release", () => $("wakeStatus").textContent = $("wakeToggle").checked ? "Paused. Resumes when you return to the app." : "Off.");
+  } catch (e) {
+    $("wakeStatus").textContent = "The phone refused (often Low Power or battery saver mode). Tap the switch to retry.";
+    $("wakeToggle").checked = false;
+  }
+}
+function releaseWake() { wakeLock?.release().catch(() => {}); wakeLock = null; }
+$("wakeToggle").onchange = e => { store.set("sp_wake", e.target.checked); e.target.checked ? requestWake() : releaseWake(); };
+
+/* ---------- check-ins ---------- */
+document.querySelectorAll("[data-checkin]").forEach(btn => btn.onclick = async () => {
+  btn.disabled = true;
+  const type = btn.dataset.checkin, at = Date.now();
+  if (!lastFix || lastFix.pin !== pin || at - lastFix.timestamp > 120000) {
+    $("checkinStatus").textContent = "Getting your location…";
+    await new Promise(done => {
+      if (!navigator.geolocation) return done();
+      navigator.geolocation.getCurrentPosition(p => { onPosition(p); done(); }, () => done(), { ...GEO, timeout: 8000 });
+    });
+  }
+  const fix = lastFix?.pin === pin ? lastFix : null;
+  const entry = { pin, type, at, memberId, name: profile.name,
+    ...(fix ? { lat: fix.lat, lng: fix.lng, fixAt: fix.timestamp } : {}) };
+  const z = currentZone();
+  if (z && fix && at - fix.timestamp < FRESH_MS) entry.zoneName = z.name;
+  const saved = store.set("offlineCheckins", [...store.get("offlineCheckins", []), entry].slice(-50));
+  $("checkinStatus").textContent = `“${CHECKINS[type]}” is NOT delivered yet. It sends when internet returns${saved ? "" : " (keep this app open)"}.`;
+  toast(isLinked() ? "Sending check-in…" : "Saved. Not sent yet: you're offline.");
+  await flush();
+  // A flush may already have been running when we tapped; run once more if needed.
+  if (store.get("offlineCheckins", []).some(c => c.at === at)) await flush();
+  btn.disabled = false;
+});
+$("syncBtn").onclick = async () => {
+  if (!CONFIGURED) return toast("Add your Firebase config first.");
+  if (!isLinked()) { retrySdk(); return toast("No connection to the database yet."); }
+  await flush(); await publishLive(true);
+  toast(mine().length ? "Some points are still waiting. Will retry." : "Everything is uploaded.");
+};
+
+/* ---------- battery ---------- */
+function initBattery() {
+  navigator.getBattery?.().then(b => {
+    battery = b;
+    b.addEventListener("levelchange", () => publishLive());
+    b.addEventListener("chargingchange", () => publishLive(true));
+    publishLive(true);
+  }).catch(() => {});
+}
+
+/* ---------- map ---------- */
+function initMap() {
+  if (!window.L) { $("map").innerHTML = '<p class="muted small" style="padding:16px">Map library unavailable. GPS recording still works.</p>'; return; }
+  map = L.map("map", { zoomControl: false }).setView(lastFix ? [lastFix.lat, lastFix.lng] : CENTER, 14);
+  const osm = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+  const osmUrl = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+  const osmOpts = { maxZoom: 19, attribution: osm, referrerPolicy: "strict-origin-when-cross-origin" };
+  layers = {
+    dark: CARTO_API_KEY
+      ? L.tileLayer(`https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(CARTO_API_KEY)}`,
+          { subdomains: "abcd", maxZoom: 20, attribution: `${osm} &copy; <a href="https://carto.com/attribution/">CARTO</a>` })
+      : L.tileLayer(osmUrl, { ...osmOpts, className: "tiles-dark" }),
+    street: L.tileLayer(osmUrl, osmOpts)
+  };
+  const pick = name => {
+    Object.values(layers).forEach(l => l.remove()); layers[name].addTo(map); store.set("sp_layer", name);
+    document.querySelectorAll("[data-layer]").forEach(b => b.setAttribute("aria-pressed", b.dataset.layer === name));
+  };
+  document.querySelectorAll("[data-layer]").forEach(b => b.onclick = () => pick(b.dataset.layer));
+  pick(store.get("sp_layer") === "street" ? "street" : "dark");
+  const today = dayKey(Date.now());
+  let pts = store.get("sp_trail", []);
+  pts = pts.filter(p => p[2] === today && p[3] === pin);
+  trail = L.polyline(pts.map(p => [p[0], p[1]]), { color: "#38BDF8", weight: 4, opacity: .9 }).addTo(map);
+  if (lastFix) moveDot(lastFix);
+}
+function drawPoint(p) {
+  const today = dayKey(p.timestamp);
+  const pts = store.get("sp_trail", []).filter(q => q[2] === today && q[3] === pin);
+  pts.push([p.lat, p.lng, today, pin]);
+  store.set("sp_trail", pts.slice(-1500));
+  trail?.setLatLngs(pts.map(q => [q[0], q[1]]));
+}
+function moveDot(f) {
+  if (!map) return;
+  const ll = [f.lat, f.lng];
+  if (!dot) dot = L.circleMarker(ll, { radius: 8, color: "#fff", weight: 3, fillColor: profile.color, fillOpacity: 1 }).addTo(map);
+  else dot.setLatLng(ll);
+  map.panTo(ll, { animate: false });
+}
+
+/* ---------- render ---------- */
+let shownFix = 0;
+function render() {
+  if (!pin || !profile) return;
+  const n = mine().length, offline = !navigator.onLine;
+  const linked = isLinked();
+  const stale = CONFIGURED && !connected && Date.now() - disconnectedSince > 8000;
+  $("netPill").className = "pill " + (linked ? "on" : "off");
+  $("netPill").textContent = linked ? "Online" : offline ? "Offline" : !CONFIGURED ? "Local only" : stale ? "No internet" : "Connecting";
+  $("offlineBadge").hidden = !(tracking && (offline || stale || !CONFIGURED));
+  $("offlineCount").textContent = n;
+  $("mQueue").textContent = n;
+  const last = store.get(`sp_lastSync_${pin}`);
+  $("mSync").textContent = last ? clock(last) : "never";
+  $("trackBtn").textContent = tracking ? "Stop tracking" : "Start tracking";
+  $("trackBtn").className = tracking ? "stop" : "primary";
+  $("whoSub").textContent = tracking ? "Tracking on" : "Tracking off";
+  const f = lastFix?.pin === pin ? lastFix : null;
+  $("mLat").textContent = f ? f.lat.toFixed(5) : "—";
+  $("mLng").textContent = f ? f.lng.toFixed(5) : "—";
+  $("mSpeed").textContent = f && f.speed !== null && Date.now() - f.timestamp < 60000 ? `${(f.speed * 3.6).toFixed(1)} km/h` : "—";
+  $("mAcc").textContent = f ? `±${f.accuracy} m` : "—";
+  $("fixAge").textContent = f ? `Last GPS fix ${clock(f.timestamp)} (${ago(f.timestamp)})` : "No GPS fix yet.";
+  if (f && f.timestamp !== shownFix) { shownFix = f.timestamp; moveDot(f); }
+}
+let ticks = 0;
+function tick() {
+  render(); ticks++;
+  // watchPosition can go quiet when you stand still; ask for a fresh fix.
+  if (tracking && document.visibilityState === "visible" && ticks % 30 === 0 && (!lastFix || Date.now() - lastFix.timestamp > 55000)) {
+    navigator.geolocation.getCurrentPosition(onPosition, () => {}, GEO);
+  }
+  if (currentZone() && lastFix && Date.now() - lastFix.timestamp > FRESH_MS) $("zoneBanner").hidden = true;
+}
+
+/* ---------- lifecycle ---------- */
+window.addEventListener("online", () => { render(); if (!started) return; retrySdk(); flush(); setTimeout(flush, 4000); });
+window.addEventListener("offline", () => { disconnectedSince = 0; render(); });
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible" || !started) return;
+  if ($("wakeToggle").checked) requestWake();
+  if (tracking) startTracking(); // some browsers silently drop the watch in the background
+  map?.invalidateSize(); flush();
+});
+navigator.permissions?.query({ name: "geolocation" }).then(s => {
+  s.onchange = () => { if (s.state === "granted") $("gpsBanner").hidden = true; };
+}).catch(() => {});
+
+/* ---------- PWA ---------- */
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(e => console.warn("Service worker not registered", e));
+let installEvent = null;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvent = e; $("installBtn").hidden = false; });
+$("installBtn").onclick = async () => { installEvent?.prompt(); installEvent = null; $("installBtn").hidden = true; };
+if (/iPad|iPhone|iPod/.test(navigator.userAgent) && !navigator.standalone) $("installHint").hidden = false;
+
+const savedPin = session.get() || store.get("sp_pin");
+if (savedPin && /^[A-Z0-9]{4,32}$/.test(savedPin)) unlock(savedPin);
+</script>
+</body>
+</html>
